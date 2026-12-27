@@ -29,6 +29,14 @@ button:focus-visible,input:focus-visible{outline:3px solid #0D9488;outline-offse
 @keyframes screen{from{opacity:0;transform:translateY(18px)}}
 #app.enter,#login>div,#setup>div{animation:screen .4s cubic-bezier(.2,0,0,1)}
 @media(prefers-reduced-motion:reduce){#app.enter,#login>div,#setup>div{animation:none}}
+.tl{list-style:none;display:flex;gap:12px;align-items:stretch;position:relative;padding-bottom:12px}.tl:last-child{padding-bottom:0}
+.tl:not(:last-child)::before{content:"";position:absolute;left:17px;top:36px;bottom:0;border-left:2px dashed var(--ln)}
+.tl .dot{width:36px;height:36px;border-radius:99px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.tl .box{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px 14px}
+.tl .when{font-size:12px;font-weight:600;color:#0D9488}.tl .box svg{display:inline;width:13px;height:13px}
+.thumb{position:relative;overflow:hidden;width:96px;min-height:76px;flex:none;border-radius:12px;background:#0D948822 center/cover;display:flex;align-items:center;justify-content:center;color:#0D9488}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.thumb a,.thumb p{display:none}
+.day{width:52px;height:52px;border-radius:14px;background:#F59E0B;color:#0F172A;font-weight:700;font-size:20px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.day small{font-size:10px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 </head>
@@ -246,14 +254,18 @@ if(S.user&&cloudFor===S.user.id&&j!==last){last=j;sb.from('trips').upsert({user_
 async function loadTrips(){const{data,error}=await sb.from('trips').select('data').eq('user_id',S.user.id).maybeSingle();
 if(error)return toast('Could not load trips: '+error.message);if(data)Object.assign(S,data.data);cloudFor=S.user.id;last=''}
 function itinerary(o){const sp=(DEST[o.dest]||{}).spots||[],am=sp.filter(s=>/AM/.test(s[1])),pm=sp.filter(s=>/PM/.test(s[1]));
-const show=s=>s?`<li><b>${s[1]}</b> · ${esc(s[0])} <span class="m">(${s[3]})</span></li>`:'',free=t=>`<li>${t}</li>`;
+const item=(icon,color,body,end='')=>`<li class="tl"><span class="dot" style="background:${color}">${I(icon)}</span><div class="box">${body}</div>${end}</li>`,
+show=s=>{if(!s)return'';const am=/AM/.test(s[1]);return item(am?'sunrise':'sunset',am?'#B45309':'#C2410C',`<span class="when">${am?'Morning':'Evening'} · ${s[1]}</span><b class="d">${esc(s[0])}</b><span class="m text-sm">${I('map-pin')} ${s[3]}</span>`,`<div class="thumb" data-wiki="${esc(s[0])}">${I('image')}</div>`)},
+free=t=>item(/lunch/.test(t)?'utensils':/check in|Arrive/.test(t)?'hotel':/travel back|Travel back/.test(t)?'luggage':/If time/.test(t)?'plus':'coffee','#006A61',`<span>${t}</span>`);
 const n=o.days||3,stay=esc(DEST[o.dest].stay),eve=pm.shift();
 const days=[free(n>1?'Arrive and check in at '+stay:'Arrive at '+esc(o.dest))+(n>1?show(eve)||free('Free evening nearby'):show(am.shift())+show(eve)+free('Travel back'))];
 for(let i=1;i<n-1;i++){const a=am.shift(),b=pm.shift();days.push(a||b?(show(a)||free('Free morning'))+free('Midday: lunch and rest')+(show(b)||free('Free evening')):free('Free day to explore at your own pace'))}
 if(n>1){days.push((show(am.shift())||free('Relaxed morning'))+free('Check out and travel back'))}
 const extra=[...am,...pm];if(extra.length)days[Math.max(0,n-2)]+=free('If time allows: '+extra.map(s=>esc(s[0])).join(', '));
 const date=i=>{const d=new Date((o.start||iso(4))+'T00:00');d.setDate(d.getDate()+i);return d.toLocaleDateString('en-IN',{weekday:'short',month:'short',day:'numeric'})};
-return `<div class="c space-y-4"><div><h2>Day-by-day plan: ${esc(o.dest)}</h2><p class="m">Suggested plan. Timings and distances are sample data, so check opening hours before you go.</p></div>${days.map((d,i)=>`<div><h3>Day ${i+1} · ${date(i)}</h3><ul class="list-disc pl-5 space-y-1 mt-1">${d}</ul></div>`).join('')}</div>`}
+const title=i=>i===0?'Arrival':i===n-1?'Departure':'Explore';
+return `<div class="space-y-4"><div class="c" style="color:#fff;background:linear-gradient(135deg,#006A61,#00201D);border:0"><h2>Your ${n}-day ${esc(o.dest)} plan</h2><p class="text-sm" style="opacity:.85">${date(0)}${n>1?' to '+date(n-1):''}. Suggested plan with sample timings, so check opening hours before you go.</p></div>
+${days.map((d,i)=>`<section class="c"><div class="flex items-center gap-3 mb-4"><span class="day"><small>DAY</small>${i+1}</span><div><h3>${title(i)}</h3><p class="m text-sm">${date(i)}</p></div></div><ul>${d}</ul></section>`).join('')}<p class="m text-xs">Place photos: Wikipedia</p></div>`}
 function sosPanel(){return `<div class="c space-y-2"><h3>Emergency</h3><a class="b a w-full" href="tel:112">Call 112</a><button class="b w-full" onclick="findMe()">Get my location</button><div id="loc" role="status"></div></div>`}
 function findMe(){const box=$('#loc'),fail=()=>box.textContent='Could not get your location. Allow location access and try again, or call 112.';
 if(!navigator.geolocation)return fail();box.textContent='Finding you…';
