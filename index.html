@@ -124,7 +124,7 @@ if(!d)return toast('We couldn’t find a destination we cover. Try: Reach Jaipur
 S.dest=d;const f=q.match(FROM);S.from=f?esc(f[1].replace(/\b[a-z]/g,c=>c.toUpperCase())):d==='Tirupati'?'Hyderabad':'Tirupati';
 const m=q.match(/(?:\bunder|\bbelow|₹)\s*(?:₹|rs\.?)?\s*([\d,]+(?:\.\d+)?)(\s*k\b)?/i),t=q.match(/by\s+(?:[a-z]+day\s+)?(\d{1,2})(?::(\d\d))?\s*(am|pm)/i);
 S.budget=m?Math.round(m[1].replace(/,/g,'')*(m[2]?1000:1)):99999;S.by=t?(t[1]%12+(/pm/i.test(t[3])?12:0))*60+ +(t[2]||0):1439;S.res=options().filter(o=>o.arr+55<=S.by).sort((a,b)=>a.fare-b.fare);S.sel=null;S.kit={};S.kitType=null;S.show=true;render();scrollTo(0,0)}
-function makeOrder(mode,total,dest=S.dest){S.order={id:'PG-'+Math.floor(100000+Math.random()*9e5),mode,total,dest,from:S.from,status:'Confirmed'};S.stop=0;toast(`Confirmed ${S.order.id}: ${mode} to ${dest}. PhotoSpots unlocked.`)}
+function makeOrder(mode,total,dest=S.dest){S.order={id:'PG-'+Math.floor(100000+Math.random()*9e5),mode,total,dest,from:S.from,start:iso(4),status:'Confirmed'};S.stop=0;toast(`Confirmed ${S.order.id}: ${mode} to ${dest}. PhotoSpots unlocked.`)}
 const busy=()=>(S.order&&S.order.status==='Confirmed')||S.hold?(toast('Cancel your current trip or hold first.'),true):false;
 function backup(){const r=S.rule,fare=Math.round(DEST.Goa.base*1.45),gap=fare-r.price;
 return`<div><h3>Smart Backup Lock and Auto-Upgrade</h3><p class="m">Your guaranteed seat stays locked while we watch for faster or cheaper upgrades.</p></div><div class="grid lg:grid-cols-2 gap-4">
@@ -218,13 +218,21 @@ try{localStorage.setItem('pg-data',j)}catch(e){}
 if(S.user&&cloudFor===S.user.id&&j!==last){last=j;sb.from('trips').upsert({user_id:S.user.id,data:d}).then(({error})=>{if(error){last='';toast('Trip not synced: '+error.message)}})}};
 async function loadTrips(){const{data,error}=await sb.from('trips').select('data').eq('user_id',S.user.id).maybeSingle();
 if(error)return toast('Could not load trips: '+error.message);if(data)Object.assign(S,data.data);cloudFor=S.user.id;last=''}
+function itinerary(o){const sp=(DEST[o.dest]||{}).spots||[],am=sp.filter(s=>/AM/.test(s[1])),pm=sp.filter(s=>/PM/.test(s[1]));
+const show=s=>s?`<li><b>${s[1]}</b> · ${esc(s[0])} <span class="m">(${s[3]})</span></li>`:'',free=t=>`<li>${t}</li>`;
+const eve=pm.shift(),morn=am.shift(),sunset=pm.shift(),last=am.shift(),extra=[...am,...pm];
+const days=[free('Arrive and check in at '+esc(DEST[o.dest].stay))+(show(eve)||free('Free evening nearby')),
+(show(morn)||free('Free morning'))+free('Midday: lunch and rest')+(show(sunset)||free('Free evening'))+(extra.length?free('If time allows: '+extra.map(s=>esc(s[0])).join(', ')):''),
+(show(last)||free('Relaxed morning'))+free('Check out and travel back')];
+const date=i=>{const d=new Date((o.start||iso(4))+'T00:00');d.setDate(d.getDate()+i);return d.toLocaleDateString('en-IN',{weekday:'short',month:'short',day:'numeric'})};
+return `<div class="c space-y-4"><div><h2>Day-by-day plan: ${esc(o.dest)}</h2><p class="m">Suggested plan. Timings and distances are sample data, so check opening hours before you go.</p></div>${days.map((d,i)=>`<div><h3>Day ${i+1} · ${date(i)}</h3><ul class="list-disc pl-5 space-y-1 mt-1">${d}</ul></div>`).join('')}</div>`}
 function sosPanel(){return `<div class="c space-y-2"><h3>Emergency</h3><a class="b a w-full" href="tel:112">Call 112</a><button class="b w-full" onclick="findMe()">Get my location</button><div id="loc" role="status"></div></div>`}
 function findMe(){const box=$('#loc'),fail=()=>box.textContent='Could not get your location. Allow location access and try again, or call 112.';
 if(!navigator.geolocation)return fail();box.textContent='Finding you…';
 navigator.geolocation.getCurrentPosition(p=>{const msg=encodeURIComponent(`I need help. I am here: https://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`);
 box.innerHTML=S.sos?`<a class="b t w-full" href="sms:${esc(S.sos.replace(/[^\d+]/g,''))}?body=${msg}">Text my emergency contact</a>`:'Add an emergency contact in My Profile first.'},fail,{enableHighAccuracy:true,timeout:10000})}
 let shown;
-function render(){store();const a=$('#app'),k=S.tab+(S.tab==='search'&&S.show?'-results':'');a.innerHTML=V[S.tab]();if(['search','trips'].includes(S.tab))a.insertAdjacentHTML('afterbegin','<p class="c w">Demo: fares, timings and crowd levels are sample data. No real tickets are booked.</p>');if(k!==shown){shown=k;a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter')}chrome();loadPhotos()}
+function render(){store();const a=$('#app'),k=S.tab+(S.tab==='search'&&S.show?'-results':'');a.innerHTML=V[S.tab]();if(S.tab==='trips'&&S.order&&S.order.status==='Confirmed')a.insertAdjacentHTML('beforeend',itinerary(S.order));if(['search','trips'].includes(S.tab))a.insertAdjacentHTML('afterbegin','<p class="c w">Demo: fares, timings and crowd levels are sample data. No real tickets are booked.</p>');if(k!==shown){shown=k;a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter')}chrome();loadPhotos()}
 const left=()=>{const s=Math.max(0,Math.round((S.hold.end-Date.now())/1000));return`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')} left`};
 const modal=h=>{$('#modal').innerHTML=h?`<div class="fixed inset-0 z-30 flex items-center justify-center p-4" style="background:#0009"><div class="c w-full max-w-md max-h-full overflow-auto space-y-3">${h}<button class="b" data-a="close">Close</button></div></div>`:''};
 function pulseModal(n){const p=P(n);modal(`<h3>${n}</h3><p class="m">${p.n} traveller ratings, past 72 hours</p>${DIM.map((d,i)=>`<div><div class="flex justify-between"><span>${d}</span><b>${p.v[i].toFixed(1)}</b></div><progress max="10" value="${p.v[i]}" class="w-full" style="accent-color:#10B981"></progress></div>`).join('')}<h3>Rate it now (10 is best)</h3>${DIM.map((d,i)=>`<label class="block">${d}<select id="r${i}">${[10,9,8,7,6,5,4,3,2,1].map(x=>`<option ${x===8?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}<button class="b t" data-a="rate" data-v="${n}">Submit rating</button>`)}
