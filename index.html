@@ -125,17 +125,27 @@ S.dest=d;const f=q.match(FROM);S.from=f?esc(f[1].replace(/\b[a-z]/g,c=>c.toUpper
 const m=q.match(/(?:\bunder|\bbelow|₹)\s*(?:₹|rs\.?)?\s*([\d,]+(?:\.\d+)?)(\s*k\b)?/i),t=q.match(/by\s+(?:[a-z]+day\s+)?(\d{1,2})(?::(\d\d))?\s*(am|pm)/i);
 S.budget=m?Math.round(m[1].replace(/,/g,'')*(m[2]?1000:1)):99999;S.by=t?(t[1]%12+(/pm/i.test(t[3])?12:0))*60+ +(t[2]||0):1439;
 S.draft={from:f?S.from:'',date:'',days:3,ppl:1,budget:m?String(S.budget):'',mode:'any'};S.step='details';S.sel=null;S.show=false;S.tab='search';render();scrollTo(0,0)}
+function fromBox(d){const pick=d.pick||(d.from?(DEST[d.from]?d.from:'__other'):''),o=(v,t)=>`<option value="${v}" ${pick===v?'selected':''}>${t}</option>`;
+return `<div class="space-y-2"><label class="block">Starting from<select id="fromsel">${o('','Choose your city')}${o('__gps','📍 Use my current location')}${o('__other','Others (type it)')}${Object.keys(DEST).sort().map(k=>o(k,k)).join('')}</select></label>
+${pick==='__other'?`<input data-t="from" value="${esc(d.from)}" placeholder="Type your town or city" aria-label="Your town or city" maxlength="40">`:''}
+${pick==='__gps'?`<p class="m text-sm" role="status">${d.gps||(d.from?'Starting from '+esc(d.from)+' (© OpenStreetMap)':'')}</p>`:''}</div>`}
+function chooseFrom(v){const d=S.draft;d.pick=v;d.gps='';d.from=v.startsWith('__')?'':v;if(v!=='__gps')return render();
+const done=(from,msg)=>{if(S.draft!==d||d.pick!=='__gps')return;d.from=from;d.gps=msg;if(S.step==='details'&&S.tab==='search')render()},
+fail=()=>done('','Could not get your location. Allow location access, or choose your city.');
+if(!navigator.geolocation)return fail();d.gps='Finding your location…';render();
+navigator.geolocation.getCurrentPosition(async p=>{try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=en&lat=${p.coords.latitude}&lon=${p.coords.longitude}`);
+if(!r.ok)throw 0;const a=(await r.json()).address||{},n=a.city||a.town||a.village||a.suburb||a.county;if(!n)throw 0;done(n,'')}catch(e){done('','Found you, but could not get the place name. Choose your city.')}},fail,{timeout:10000})}
 function details(){const d=S.draft,icons={any:'sparkles',bus:'bus',train:'train-front',flight:'plane'},
 field=(k,label,type,extra)=>`<label class="block">${label}<input data-t="${k}" type="${type}" value="${esc(d[k])}" ${extra}></label>`,
 step=(k,label,unit)=>`<div>${label}<div class="c !p-1 flex justify-between items-center"><button class="b" data-a="step" data-v="${k}:-1" aria-label="Decrease ${label}">−</button><b>${d[k]} ${unit}${d[k]>1?'s':''}</b><button class="b" data-a="step" data-v="${k}:1" aria-label="Increase ${label}">+</button></div></div>`,
 chip=(on,a,v,t)=>`<button class="b chip ${on?'p':''}" aria-pressed="${on}" data-a="${a}" data-v="${v}">${t}</button>`;
 return `<section class="c max-w-2xl mx-auto space-y-5 shadow-md"><div class="space-y-2 border-b pb-4" style="border-color:var(--ln)"><div class="flex justify-between gap-2"><span class="g w">Trip Details</span><span class="m text-sm">Step 1 of 2</span></div><h1 class="text-3xl">Plan your trip to ${esc(S.dest)}</h1><p class="m">Set your start point, dates, group size and budget.</p></div>
-<div class="grid sm:grid-cols-2 gap-4">${field('from','Starting from','text','placeholder="Enter your city" maxlength="40"')}${field('date','Start date','date',`min="${iso(0)}"`)}${step('days','Number of days','day')}${step('ppl','Travellers','traveller')}</div>
+<div class="grid sm:grid-cols-2 gap-4">${fromBox(d)}${field('date','Start date','date',`min="${iso(0)}"`)}${step('days','Number of days','day')}${step('ppl','Travellers','traveller')}</div>
 <div class="space-y-2">${field('budget','Total budget (₹), for all travellers','text','inputmode="numeric" placeholder="Enter your budget"')}<div class="flex flex-wrap gap-2">${[5000,10000,20000].map(v=>chip(+d.budget===v,'money',v,R(v))).join('')}</div></div>
 <div>Preferred travel<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">${Object.keys(icons).map(k=>chip(d.mode===k,'mode',k,I(icons[k])+k[0].toUpperCase()+k.slice(1))).join('')}</div></div>
 <p id="derr" role="alert" style="color:#DC2626"></p>
 <div class="flex flex-col-reverse sm:flex-row justify-between gap-2 border-t pt-4" style="border-color:var(--ln)"><button class="b" data-a="dback">Back</button><button class="b t" data-a="show">Show my trip ${I('arrow-right')}</button></div></section>`}
-function showTrip(){const d=S.draft,from=d.from.trim(),budget=+d.budget.replace(/[,₹\s]/g,''),err=!from?'Enter where you are starting from.':from.toLowerCase()===S.dest.toLowerCase()?'Start point and destination are the same.':!d.date||d.date<iso(0)?'Choose a start date from today onwards.':!(budget>0)?'Enter your total budget.':'';
+function showTrip(){const d=S.draft,from=d.from.trim(),budget=+d.budget.replace(/[,₹\s]/g,''),err=!from?'Choose where you are starting from.':!/\p{L}/u.test(from)?'Enter a valid place name.':from.toLowerCase()===S.dest.toLowerCase()?'Start point and destination are the same.':!d.date||d.date<iso(0)?'Choose a start date from today onwards.':!(budget>0)?'Enter your total budget.':'';
 if(err)return $('#derr').textContent=err;
 S.trip={...d,from};S.from=esc(from);S.budget=budget;S.who=Array.from({length:Math.max(2,d.ppl)},(_,i)=>S.who[i]||(i?'Friend '+(i+1):'You'));
 S.res=options().filter(o=>o.arr+55<=S.by&&(d.mode==='any'||o.ic.startsWith(d.mode==='flight'?'plane':d.mode))).sort((a,b)=>a.fare-b.fare);
@@ -324,7 +334,7 @@ check:()=>{if(S.stop>=3)return toast('You’ve reached your stay.');S.stop++;toa
 pulse:pulseModal,close:()=>modal(),
 rate:v=>{const p=P(v);p.v=p.v.map((x,i)=>(x*p.n+ +$('#r'+i).value)/(p.n+1));p.n++;toast('Rating added. Thank you.');render();pulseModal(v)}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
-document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id==='place'&&t.value){S.goal='Reach '+t.value;parse(S.goal)}if(d.who)S.who[d.who]=t.value;if(d.mem)S.hold.who[d.mem]=t.value.trim()||'Member '+(+d.mem+1);if(d.kit){S.kit[d.kit]=t.checked;render()}if(d.r){S.rule[d.r]=d.r==='price'?+t.value:t.checked;render()}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id==='fromsel')chooseFrom(t.value);if(t.id==='place'&&t.value){S.goal='Reach '+t.value;parse(S.goal)}if(d.who)S.who[d.who]=t.value;if(d.mem)S.hold.who[d.mem]=t.value.trim()||'Member '+(+d.mem+1);if(d.kit){S.kit[d.kit]=t.checked;render()}if(d.r){S.rule[d.r]=d.r==='price'?+t.value:t.checked;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='uid'||e.target.id==='pw'))A.login();if(e.key==='Enter'&&e.target.id==='fname')A.saveme();if(e.key==='Enter'&&e.target.id==='goal')A.go();if(e.key==='Enter'&&['cp','np','rp'].includes(e.target.id))A.savepw();if(e.key==='Escape')modal()});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.t)S.draft[t.dataset.t]=t.value;if(t.id==='np'){const n=strength(t.value),b=$('#sbar');b.value=n;b.style.accentColor=n<2?'#DC2626':n<4?'#F59E0B':'#047857';$('#slabel').textContent=!t.value?'Not entered':n<2?'Weak':n<4?'Medium':'Strong';$('#pwok').hidden=true}if(t.id==='uid'&&t.type!=='tel')$('#sfx').hidden=t.value.includes('@')});
 setInterval(()=>{if(!S.hold)return;if(Date.now()>=S.hold.end){S.hold=null;toast('Hold expired. Seats released.');render()}else if($('#timer'))$('#timer').textContent=left()},1000);
