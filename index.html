@@ -29,6 +29,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #0D9488;outline-offse
 @keyframes screen{from{opacity:0;transform:translateY(18px)}}
 #app.enter,#login>div,#setup>div{animation:screen .4s cubic-bezier(.2,0,0,1)}
 @media(prefers-reduced-motion:reduce){#app.enter,#login>div,#setup>div{animation:none}}
+.tkt{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;padding:7px 18px;font-size:13px;font-weight:700;color:#78350F;cursor:pointer;border:1.5px dashed #B45309;border-radius:8px;background:radial-gradient(circle at 0 50%,transparent 6px,#FEF3C7 7px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 6px,#FEF3C7 7px) right/51% 100% no-repeat;transition:transform .15s}
+.tkt:hover{transform:translateY(-2px)}
 .tl{list-style:none;display:flex;gap:12px;align-items:stretch;position:relative;padding-bottom:12px}.tl:last-child{padding-bottom:0}
 .tl:not(:last-child)::before{content:"";position:absolute;left:17px;top:36px;bottom:0;border-left:2px dashed var(--ln)}
 .tl .dot{width:36px;height:36px;border-radius:99px;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
@@ -102,6 +104,7 @@ const $=s=>document.querySelector(s),R=n=>'₹'+n.toLocaleString('en-IN'),I=n=>`
 esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d},nice=n=>day(n).toLocaleDateString('en-IN',{month:'short',day:'numeric'}),iso=n=>{const d=day(n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const TABS=[['search','Search','search'],['intents','Trip Intents','flag'],['trips','My Trips','ticket'],['safety','Safety Hub','shield-check'],['photos','PhotoSpots','camera']];
+const MAPBG=(document.getElementById('splash')||{style:{}}).style.backgroundImage||'';
 const DEST={Coorg:{base:1900,stay:'Coffee Estate Homestay',hub:'Madikeri Bus Stand',spots:[['Raja’s Seat','5:45 PM','Busy','3 km'],['Abbey Falls','8:00 AM','Moderate','9 km'],['Mandalpatti','6:15 AM','Quiet','20 km']]},Goa:{base:2600,stay:'Palm Grove Stay, Calangute',hub:'Thivim Station',spots:[['Chapora Fort Ramparts','5:35 PM','Busy','2.4 km','Walk the western wall 20 minutes early for clear sea silhouettes.'],['Fontainhas Heritage Lanes','7:15 AM','Moderate','11.2 km','Soft morning light on the ochre Portuguese facades.'],['Palolem Coconut Cove','5:40 PM','Quiet','42 km','Low tide mirrors the palm crescent along the southern shore.'],['Dona Paula Stone Jetty','5:45 PM','Busy','14.8 km','Shoot from the lower steps for leading lines to Mormugao Bay.'],['Fort Aguada Lighthouse','5:40 PM','Moderate','4.9 km','Warm light on the laterite bastion against teal water.'],['Arambol Cliff Trail','5:30 PM','Quiet','16.5 km','Go wide from the north ridge to catch paragliders and surf.']]},
 Manali:{base:4200,cold:1,stay:'Deodar House, Old Manali',hub:'Manali Bus Stand',spots:[['Jogini Falls trail','7:30 AM','Quiet','4 km'],['Solang Valley','4:15 PM','Busy','13 km'],['Sethan village','4:45 PM','Quiet','15 km']]},
 Bengaluru:{base:900,stay:'Indiranagar Nest',hub:'KSR Bengaluru Station',spots:[['Nandi Hills','6:20 AM','Busy','58 km'],['Lalbagh glass house','5:15 PM','Moderate','7 km'],['Hesaraghatta grasslands','5:40 PM','Quiet','30 km']]},
@@ -225,7 +228,7 @@ h+=`<div class="c space-y-4"><div class="flex flex-wrap justify-between gap-3"><
 <div class="rounded-xl p-3 border" style="border-color:var(--ln)"><div class="flex justify-between gap-2 text-sm font-semibold"><span>${R(n*H.each)} of ${R(N*H.each)} collected</span><span>${n} / ${N} paid (${Math.round(n*100/N)}%)</span></div><progress max="${N}" value="${n}" class="w-full" style="accent-color:#047857"></progress></div>
 <div>${H.paid.map((p,i)=>`<div class="flex flex-wrap gap-2 items-center py-3 border-b" style="border-color:var(--ln)"><span class="p border rounded-full w-9 h-9 flex items-center justify-center text-sm">${esc(who[i][0])}</span><div class="mr-auto"><input data-mem="${i}" value="${esc(who[i])}" aria-label="Member ${i+1} name"><div class="text-sm m">Share: ${R(H.each)}</div></div><span class="g ${p?'':'w'}">${p?'Paid':'Not paid'}</span><button class="b text-sm ${p?'':'t'}" data-a="mark" data-v="${i}">${p?'Undo':'Mark paid'}</button>${p?'':`<button class="b text-sm" data-a="copy" data-v="https://planandgo.example/pay/${H.id}/m${i+1}">${I('copy')}Copy Payment Link</button>`}</div>`).join('')}</div>
 <div class="flex flex-wrap gap-2"><button class="b t" data-a="confirm" ${n<N?'disabled style="opacity:.45"':''}>Confirm group trip</button><button class="b" data-a="release">Release hold</button></div></div>`}
-if(o)h+=`<div class="c"><h3>Order ${o.id}</h3><p class="my-2">${o.mode}, ${o.from} to ${o.dest}, ${R(o.total)}</p><span class="g ${o.status==='Confirmed'?'':'w'}">${o.status}</span>${o.status==='Confirmed'?' <button class="b ml-2" data-a="cancel">Cancel Trip</button> <button class="b t ml-2" data-a="ticket">⬇ Download Ticket</button>':''}</div>`;
+if(o)h+=`<div class="c"><h3>Order ${o.id}</h3><p class="my-2">${o.mode}, ${o.from} to ${o.dest}, ${R(o.total)}</p><span class="g ${o.status==='Confirmed'?'':'w'}">${o.status}</span>${o.status==='Confirmed'?' <button class="b ml-2" data-a="cancel">Cancel Trip</button> <button class="tkt ml-2" data-a="ticket"><span aria-hidden="true">🎟️</span><span>Download Ticket</span></button>':''}</div>`;
 return h+(!o&&!H?'<div class="c">No trips yet. Plan one from Search.</div>':'')+backup()},
 safety(){const o=S.order&&S.order.status==='Confirmed'?S.order:null,d=o?o.dest:'Goa',D=DEST[d],g=S.guard,on=!!g&&S.share!==false,mode=o?o.mode:'',
 t=/Flight/i.test(mode)?['6:10 AM','7:00 AM','8:00 AM','8:55 AM']:/bus/i.test(mode)?['9:30 PM','2:00 AM','7:15 AM','8:10 AM']:['11:05 PM','4:20 AM','7:40 AM','8:35 AM'],
@@ -283,10 +286,11 @@ const daysLeft=d=>Math.round((new Date(d)-new Date(iso(0)))/864e5);
 function refundTable(r){const left=daysLeft(r.date),on=n=>{const x=new Date(r.date+'T00:00');x.setDate(x.getDate()-n);return x.toLocaleDateString('en-IN',{day:'numeric',month:'short'})};
 const rows=[[3,'Up to '+on(3),'#047857'],[2,'On '+on(2),'#B45309'],[1,'On '+on(1),'#C2410C'],[0,'From '+on(0),'#DC2626']].filter(([k])=>k===3?left>=3:k<=left||(k===0));
 return `<div class="c !p-3 space-y-2"><b>What if I cancel?</b>${rows.map(([k,label,col])=>{const b=back(r,k);return `<div class="flex justify-between gap-3 pl-3" style="border-left:4px solid ${col}"><span>${label}<br><span class="m text-xs">Transport ${R(b.t)} · Stay ${R(b.s)}</span></span><b style="color:${col};white-space:nowrap">${R(b.t+b.s)} back</b></div>`}).join('')}<p class="m text-xs">Sample rules for this demo. Of ${R(r.total)}, fees and add-ons are not refunded.</p></div>`}
-function drawPass(o,names){const W=1080,n=names.length,H=1960+n*56,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-const NAVY='#0B1F2A',GOLD='#B8893B',LG='#E9CF94',IVORY='#FBF7EE',GREY='#7A736A';
+async function drawPass(o,names){const bg=new Image();bg.src=(MAPBG.match(/url\(["']?(.*?)["']?\)/)||[])[1]||'';try{await bg.decode();await document.fonts.ready}catch(e){}
+const W=1080,n=names.length,H=1960+n*56,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+const NAVY='#0F172A',GOLD='#006A61',LG='#006A61',IVORY='#FFFFFF',GREY='#64748B';
 const raw=v=>{const t=document.createElement('textarea');t.innerHTML=v||'';return t.value};
-const T=(s,px,py,size,col=NAVY,w=400,al='left',max,serif,sp=0)=>{x.font=`${w} ${size}px ${serif?'Georgia,"Times New Roman",serif':'Inter,system-ui,sans-serif'}`;x.fillStyle=col;x.textAlign=al;x.letterSpacing=sp+'px';x.fillText(s,px,py,max||undefined);x.letterSpacing='0px'};
+const T=(s,px,py,size,col=NAVY,w=400,al='left',max,serif,sp=0)=>{x.font=`${w} ${size}px ${serif?'"Plus Jakarta Sans",':''}Inter,system-ui,sans-serif`;x.fillStyle=col;x.textAlign=al;x.letterSpacing=sp+'px';x.fillText(s,px,py,max||undefined);x.letterSpacing='0px'};
 const line=(a,b,d,e,col=GOLD,w=2,dash=[])=>{x.strokeStyle=col;x.lineWidth=w;x.setLineDash(dash);x.beginPath();x.moveTo(a,b);x.lineTo(d,e);x.stroke();x.setLineDash([])};
 const ring=(px,py,r,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.arc(px,py,r,0,7);x.stroke()};
 const dot=(px,py,r,col)=>{x.fillStyle=col;x.beginPath();x.arc(px,py,r,0,7);x.fill()};
@@ -296,25 +300,25 @@ const contour=(cx,cy,col)=>{const a=rnd()*6,b=rnd()*6;for(let r=40;r<460;r+=26){
 const days=o.days||3,kind=['','Solo','Duo','Trio'][n]||'Group of '+n;
 const date=i=>{const d=new Date((o.start||iso(4))+'T00:00');d.setDate(d.getDate()+i);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})};
 x.fillStyle=IVORY;x.fillRect(0,0,W,H);
-x.fillStyle=NAVY;x.fillRect(0,0,W,640);x.save();x.beginPath();x.rect(0,0,W,640);x.clip();contour(W*(.7+rnd()*.3),80+rnd()*120,'#E9CF9438');contour(rnd()*300,560+rnd()*100,'#E9CF9428');x.restore();
-plane(62,52,.48,'#fff',LG);T('PLAN AND GO',175,108,34,'#fff',700,'left',0,true,5);T('THE TRIP PASS',176,142,19,LG,600,'left',0,false,7);
-T('No. '+o.id,W-70,108,26,LG,600,'right',0,false,2);T(kind.toUpperCase()+' JOURNEY',W-70,142,19,'#fff',600,'right',0,false,4);
-T('your journey to',W/2,265,34,LG,400,'center',0,true);T(o.dest.toUpperCase(),W/2,385,118,'#fff',700,'center',950,true,6);
-T('from '+raw(o.from),W/2,445,30,'#C9D6DC',400,'center',900,true);
-line(70,495,W-70,495,'#E9CF9466');[['DEPARTS',date(0)],['RETURNS',date(days-1)],['STAY',days>1?(days-1)+(days>2?' nights':' night'):'Day trip']].forEach(([k,v],i)=>{const px=200+i*340;T(k,px,540,18,LG,600,'center',0,false,5);T(v,px,590,34,'#fff',400,'center',310,true)});
-line(0,646,W,646,GOLD,8);
-let y=730;const head=s=>{T(s,70,y,21,GOLD,700,'left',0,false,6);line(70,y+18,W-70,y+18,'#D9CBAE');y+=72};
+x.fillStyle='#E6F4F1';x.fillRect(0,0,W,640);if(bg.naturalWidth){const k=Math.max(W/bg.width,640/bg.height);x.save();x.beginPath();x.rect(0,0,W,640);x.clip();x.drawImage(bg,(W-bg.width*k)/2,(640-bg.height*k)/2,bg.width*k,bg.height*k);x.restore()}
+plane(62,52,.48,'#0D9488','#F59E0B');T('PLAN AND GO',175,108,34,NAVY,700,'left',0,true,2);T('THE TRIP PASS',176,142,19,LG,600,'left',0,false,7);
+T('No. '+o.id,W-70,108,26,LG,600,'right',0,false,2);T(kind.toUpperCase()+' JOURNEY',W-70,142,19,NAVY,600,'right',0,false,4);
+T('your journey to',W/2,265,34,LG,400,'center',0,true);T(o.dest.toUpperCase(),W/2,385,118,'#006A61',700,'center',950,true,6);
+T('from '+raw(o.from),W/2,445,30,'#475569',400,'center',900,true);
+line(70,495,W-70,495,'#0D948855');[['DEPARTS',date(0)],['RETURNS',date(days-1)],['STAY',days>1?(days-1)+(days>2?' nights':' night'):'Day trip']].forEach(([k,v],i)=>{const px=200+i*340;T(k,px,540,18,LG,600,'center',0,false,5);T(v,px,590,34,NAVY,700,'center',310,true)});
+line(0,646,W,646,'#F59E0B',8);
+let y=730;const head=s=>{T(s,70,y,21,GOLD,700,'left',0,false,6);line(70,y+18,W-70,y+18,'#E2E8F0');y+=72};
 head('TRAVELLERS');names.forEach((m,i)=>{T(String(i+1).padStart(2,'0'),70,y,24,GOLD,600);T(m,135,y,36,NAVY,400,'left',870,true);y+=56});
 y+=36;head('THE ITINERARY');const at=o.at,clock=m=>`${Math.floor(m/60)%12||12}:${String(m%60).padStart(2,'0')} ${m%1440<720?'AM':'PM'}`;
 [['Travel',o.mode.replace(' + stay','')],['Station cab',at?'At your stay by about '+clock(at):'Meets you on arrival'],[days>1?'Your stay':'Day trip',days>1?DEST[o.dest].stay:'No overnight stay']].forEach(([k,v],i)=>{if(i<2)line(88,y,88,y+100,GOLD,2,[4,8]);dot(88,y-4,12,IVORY);ring(88,y-4,12,GOLD,3);dot(88,y-4,5,NAVY);T(k.toUpperCase(),135,y-4,17,GREY,700,'left',0,false,4);T(v,135,y+38,34,NAVY,400,'left',870,true);y+=108});
 y+=20;head('GOOD TO KNOW');T('Emergency  112',70,y,28,'#9B1C1C',700);if(S.sos)T('Contact  '+S.sos,420,y,28,NAVY,600);y+=48;
 if(o.refund){const b=back(o.refund,3);T(`${R(b.t+b.s)} back if cancelled 3 or more days before (sample rule)`,70,y,25,GREY,400,'left',940)}
-const s=H-440;line(40,s,W-40,s,GOLD,3,[14,12]);dot(0,s,30,NAVY);dot(W,s,30,NAVY);
+const s=H-440;line(40,s,W-40,s,'#CBD5E1',3,[14,12]);dot(0,s,30,'#E6F4F1');dot(W,s,30,'#E6F4F1');
 [['BOOKED BY',names[0]],['TOTAL PAID',R(o.total)],['PAID BY',(o.pay||'—')+' (demo)']].forEach(([k,v],i)=>{T(k,70,s+75+i*95,17,GREY,700,'left',0,false,4);T(v,70,s+117+i*95,34,NAVY,400,'left',560,true)});
 x.save();x.translate(W-225,s+190);x.rotate(-.14);ring(0,0,150,GOLD,6);ring(0,0,139,GOLD,2);ring(0,0,100,GOLD,2);
 const around=(str,mid,dir)=>{const step=.125;[...str].forEach((ch,i)=>{const a=mid+dir*(i-(str.length-1)/2)*step;x.save();x.translate(120*Math.cos(a),120*Math.sin(a));x.rotate(a+dir*Math.PI/2);x.textBaseline='middle';T(ch,0,0,23,NAVY,700,'center');x.restore()})};
-around('PLAN AND GO',-Math.PI/2,1);around('TRIP PASS',Math.PI/2,-1);plane(-62,-68,.6,NAVY,GOLD);T('★',-120,9,24,GOLD,700,'center');T('★',120,9,24,GOLD,700,'center');x.restore();
-x.fillStyle=NAVY;x.fillRect(0,H-70,W,70);T('DEMO PASS  •  NOT VALID FOR TRAVEL',W/2,H-27,22,LG,700,'center',0,false,5);
+around('PLAN AND GO',-Math.PI/2,1);around('TRIP PASS',Math.PI/2,-1);plane(-62,-68,.6,'#0D9488','#F59E0B');T('★',-120,9,24,GOLD,700,'center');T('★',120,9,24,GOLD,700,'center');x.restore();
+x.fillStyle='#FEF3C7';x.fillRect(0,H-70,W,70);T('DEMO PASS  •  NOT VALID FOR TRAVEL',W/2,H-27,22,'#B45309',700,'center',0,false,5);
 c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`TripPass-${o.id}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})}
 function sosPanel(){return `<div class="c space-y-2"><h3>Emergency</h3><a class="b a w-full" href="tel:112">Call 112</a><button class="b w-full" onclick="findMe()">Get my location</button><div id="loc" role="status"></div></div>`}
 function findMe(){const box=$('#loc'),fail=()=>box.textContent='Could not get your location. Allow location access and try again, or call 112.';
